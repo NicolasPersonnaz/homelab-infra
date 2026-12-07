@@ -25,10 +25,8 @@ resource "proxmox_virtual_environment_vm" "opnsense" {
   node_name = var.node_name
   on_boot   = true
 
-  # Démarre avant les VM du lab, qui en dépendent pour sortir
-  startup {
-    order = 1
-  }
+  # Pas de bloc startup (ordre de démarrage) : Proxmox exige Sys.Modify sur / pour le régler,
+  # droit volontairement absent du jeton Terraform.
 
   agent {
     enabled = false
