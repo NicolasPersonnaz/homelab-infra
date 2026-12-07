@@ -27,6 +27,7 @@ flowchart LR
 | `grafana` | Prometheus (réception des métriques) et Grafana | CI (`homelab.yml`), puis `grafana.yml` |
 | `lynis-test` | Référence « avant durcissement », volontairement **non durcie** | CI (`homelab.yml`) |
 | `hardening-test` | Développement du rôle de durcissement | CI (`homelab.yml`) |
+| `opnsense` | Pare-feu du réseau de lab isolé (`vmbr1`) | à la console puis interface web ([docs/opnsense.md](docs/opnsense.md)) |
 
 La liste des VM est dans [`terraform/vms.tf`](terraform/vms.tf).
 
@@ -37,7 +38,7 @@ terraform/   VM Proxmox (for_each sur var.vms), état hébergé par GitLab
 ansible/     rôles (roles/), playbooks, inventaire, variables par VM (host_vars/)
 ci/          scripts des jobs : plan.sh, deploy.sh, audit.sh, common.sh
 nas/         services Docker du NAS : rest-server (cible restic), maintenance des dépôts
-docs/        audit Lynis de référence
+docs/        audit Lynis de référence, réseau de lab OPNsense
 .gitlab-ci.yml
 ```
 
@@ -179,6 +180,7 @@ L'état est hébergé par GitLab. Ne lance jamais `apply` en même temps que la 
 | Jeton DefectDojo lu dans Django au moment de l'import, sur sa VM | Aucun jeton d'API stocké dans la CI |
 | Trivy sans agent : copie de la base des paquets par Teleport | Rien à installer ni à mettre à jour sur les VM ; base de vulnérabilités téléchargée une fois par job |
 | Trivy épinglé par version et somme SHA-256 | Outil compromis en mars 2026 (v0.69.4) : une version n'entre dans l'image qu'après vérification |
+| Réseau de lab derrière OPNsense (`vmbr1`, sans IP sur l'hôte) | Les exercices offensifs n'atteignent jamais le réseau de la maison ([docs/opnsense.md](docs/opnsense.md)) |
 | Versions épinglées (GitLab, Teleport, Grafana, collecteur, DefectDojo) et `apt-mark hold` | Une montée de version est un commit, pas une surprise |
 | Sauvegardes restic vers rest-server en `--append-only`, un compte par VM (`--private-repos`) | Une VM compromise ne peut ni effacer ni lire les sauvegardes des autres ; seule la maintenance, sur le NAS, supprime |
 | `gitleaks` sur tout l'historique, dépôt public | Les valeurs réelles vivent dans des fichiers ignorés par Git (`*.example` fournis) |
