@@ -12,7 +12,7 @@ variable "opnsense" {
     wan_connected = bool
   })
   default = {
-    iso           = "local:iso/OPNsense-26.1-dvd-amd64.iso"
+    iso           = "local:iso/opnsense-26.1-FINAL.iso"
     cores         = 2
     memory        = 2048
     disk_size     = 20
