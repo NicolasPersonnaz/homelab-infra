@@ -1,6 +1,6 @@
 # homelab-infra
 
-Infrastructure as Code d'un homelab Proxmox : **Terraform** crée les VM, **Ansible** les configure et les durcit, **GitLab CI** enchaîne le tout. Tous les accès passent par **Teleport**. **DefectDojo** suit les audits de sécurité, **Grafana** affiche les métriques. Les données sont sauvegardées chaque semaine avec **restic** sur le NAS.
+Infrastructure as Code d'un homelab Proxmox : **Terraform** crée les VM, **Ansible** les configure et les durcit, **GitLab CI** enchaîne le tout. Tous les accès passent par **Teleport**. **DefectDojo** suit les scans de sécurité (Lynis, Trivy, nmap), **Grafana** affiche les métriques. Les données sont sauvegardées chaque semaine avec **restic** sur le NAS.
 
 Objectif : un homelab reconstructible à partir du dépôt, sans geste manuel répété et sans secret stocké, où chaque choix peut être justifié.
 
@@ -14,7 +14,7 @@ flowchart LR
     CI -->|"2. identité du bot<br/>OIDC GitLab, sans secret"| TP["Teleport"]
     CI -->|"3. Ansible via Teleport"| VMs
     VMs -->|"métriques<br/>(collecteur OTel)"| GF["VM grafana<br/>Prometheus + Grafana"]
-    CI -->|"4. audits Lynis"| DD["VM defectdojo"]
+    CI -->|"4. scans Lynis, Trivy, nmap"| DD["VM defectdojo"]
     VMs -->|"restic hebdomadaire<br/>(append-only)"| NAS["NAS : rest-server"]
     GES["gestion"] -->|"snapshot à la demande<br/>API Proxmox"| PVE
 ```
@@ -51,7 +51,9 @@ Détails : [terraform/README.md](terraform/README.md), [ansible/README.md](ansib
 | `security` | `gitleaks`, `semgrep` | Aucun secret dans tout l'historique Git, analyse statique |
 | `plan` | `terraform-plan` | Plan relu avant tout déploiement (branche `main` protégée) |
 | `deploy` | `deploy` (**manuel**) | Voir ci-dessous |
-| `deploy` | `lynis-audit` | Audit Lynis de toutes les VM `env=homelab`, import dans DefectDojo |
+| `deploy` | `lynis-audit` | Audit de configuration Lynis de toutes les VM `env=homelab` |
+| `deploy` | `trivy-scan` | CVE des paquets de chaque VM, croisées avec le catalogue CISA KEV |
+| `deploy` | `nmap-scan` | Tous les ports TCP ouverts de chaque VM, vus depuis le réseau local |
 
 Ce que fait `deploy` ([ci/deploy.sh](ci/deploy.sh)) :
 
@@ -136,9 +138,18 @@ Grafana est servi en HTTPS par la CA interne. Ajoute le nom `grafana.<domaine>` 
 
 ### Auditer les VM et suivre les failles
 
-- **Automatique** : le job `lynis-audit` tourne après chaque `deploy`.
-- **Chaque semaine** : crée un pipeline programmé sur `main` (**Build > Pipeline schedules**). Dans ce cas, le job `deploy` est exclu.
-- **Résultat** : dans DefectDojo, un produit par VM, avec l'engagement « Audit Lynis continu (CI) ». Chaque audit met à jour le même test (`reimport`) : les failles corrigées sont fermées, les nouvelles sont ajoutées.
+Trois scans, lancés par [ci/audit.sh](ci/audit.sh) sur toutes les VM `env=homelab` de Teleport :
+
+| Job | Ce qui est mesuré | Comment |
+|---|---|---|
+| `lynis-audit` | Configuration (durcissement) | Lynis sur chaque VM, en root |
+| `trivy-scan` | CVE des paquets Debian | Sans agent : seule la base `dpkg` est copiée par Teleport, Trivy l'analyse dans le job. Puis croisement des failles Critical/High avec le catalogue [CISA KEV](https://www.cisa.gov/known-exploited-vulnerabilities-catalog) (failles activement exploitées), affiché dans le journal du job |
+| `nmap-scan` | Ports TCP ouverts et services | Tous les ports, depuis le conteneur du runner : ce que voit une machine du réseau local |
+
+- **Automatique** : les trois jobs tournent après chaque `deploy`.
+- **Chaque semaine** : pipeline programmé sur `main` (**Build > Pipeline schedules**), le lundi à 6 h. Dans ce cas, le job `deploy` est exclu.
+- **Résultat** : dans DefectDojo, un produit par VM, avec un engagement par scan (« Audit Lynis continu (CI) », « Scan Trivy continu (CI) », « Scan nmap continu (CI) »). Chaque scan met à jour le même test (`reimport`) : les failles corrigées et les ports refermés sont fermés, les nouveaux sont ajoutés.
+- **Une seule VM** : `tsh ssh root@<vm>` puis `lynis audit system --quick`, ou relancer le job concerné.
 
 ### Mesurer un durcissement à la main
 
@@ -166,6 +177,8 @@ L'état est hébergé par GitLab. Ne lance jamais `apply` en même temps que la 
 | Rôle `hardening` mesuré avec Lynis | Le gain est prouvé : indice **67 → 85** (voir [le rôle](ansible/roles/hardening/README.md)) |
 | Métriques **poussées** par OpenTelemetry | Aucun port d'écoute ajouté sur les VM. Le récepteur n'accepte que les adresses des VM |
 | Jeton DefectDojo lu dans Django au moment de l'import, sur sa VM | Aucun jeton d'API stocké dans la CI |
+| Trivy sans agent : copie de la base des paquets par Teleport | Rien à installer ni à mettre à jour sur les VM ; base de vulnérabilités téléchargée une fois par job |
+| Trivy épinglé par version et somme SHA-256 | Outil compromis en mars 2026 (v0.69.4) : une version n'entre dans l'image qu'après vérification |
 | Versions épinglées (GitLab, Teleport, Grafana, collecteur, DefectDojo) et `apt-mark hold` | Une montée de version est un commit, pas une surprise |
 | Sauvegardes restic vers rest-server en `--append-only`, un compte par VM (`--private-repos`) | Une VM compromise ne peut ni effacer ni lire les sauvegardes des autres ; seule la maintenance, sur le NAS, supprime |
 | `gitleaks` sur tout l'historique, dépôt public | Les valeurs réelles vivent dans des fichiers ignorés par Git (`*.example` fournis) |
@@ -193,4 +206,5 @@ L'état est hébergé par GitLab. Ne lance jamais `apply` en même temps que la 
 - `lynis-test` reste volontairement non durcie : c'est la référence de comparaison.
 - Les faux positifs marqués à la main dans DefectDojo (PKGS-7388 notamment) le sont par test : ils réapparaissent comme actifs dans l'engagement « Audit Lynis continu (CI) ». C'est pourquoi les VM durcies y affichent 1 à 2 Medium au lieu de 0 : vérifié, ce sont uniquement PKGS-7388 (dépôt de sécurité au format deb822, que Lynis ne lit pas) et FIRE-4512 sur les VM sans Docker (Lynis cherche des règles iptables, le pare-feu est en nftables). TIME-3185 apparaît aussi selon l'heure de l'audit : faux positif vérifié (`NTPSynchronized=yes`, décalage de quelques ms), Lynis mesure l'âge de `/run/systemd/timesync/synchronized`, qui n'est pas mis à jour à chaque synchronisation.
 - La base AIDE est créée au premier durcissement : les logiciels installés ensuite (GitLab, Grafana…) apparaissent comme des ajouts tant que la base n'est pas mise à jour (`aide --update`).
+- Le scan nmap part de la VM `gitlab` (conteneur du runner) : sur `gitlab` elle-même, les ports ouverts aux conteneurs (`docker0`) apparaissent aussi. Le NAS et l'hôte Proxmox, hors `env=homelab`, ne sont pas scannés.
 - Le récepteur des métriques (remote write) n'a pas d'authentification applicative : il est protégé par TLS et par le filtrage des adresses sources.

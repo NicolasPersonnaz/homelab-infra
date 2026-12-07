@@ -1,11 +1,14 @@
 #!/usr/bin/env bash
 # {{ ansible_managed }}
-# Usage : defectdojo-reimport <rapport> <produit>
+# Usage : defectdojo-reimport <rapport> <produit> <type de scan> <engagement> <titre du test>
 # Le jeton d'API de l'admin est lu dans Django puis passé à curl par l'entrée standard :
 # il n'apparaît ni à l'écran, ni dans la liste des processus, ni dans un fichier.
 set -euo pipefail
 report=$1
 product=$2
+scan_type=$3
+engagement=$4
+test_title=$5
 
 cd {{ defectdojo_import_dir }}
 # Nom public de DefectDojo, pris dans sa configuration (aucun domaine dans le dépôt)
@@ -23,11 +26,12 @@ trap 'rm -f "$response"' EXIT
 code=$(printf 'header = "Authorization: Token %s"\n' "$token" | curl -sS -K - \
   -o "$response" -w '%{http_code}' \
   -F "file=@${report}" \
-  -F "scan_type={{ defectdojo_import_scan_type }}" \
+  -F "scan_type=${scan_type}" \
   -F "product_type_name={{ defectdojo_import_product_type }}" \
   -F "product_name=${product}" \
-  -F "engagement_name={{ defectdojo_import_engagement }}" \
-  -F "test_title={{ defectdojo_import_test_title }}" \
+  -F "engagement_name=${engagement}" \
+  -F "test_title=${test_title}" \
+  -F "scan_date=$(date +%F)" \
   -F "auto_create_context=true" \
   "https://${host}/api/v2/reimport-scan/")
 

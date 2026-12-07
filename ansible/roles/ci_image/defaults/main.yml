@@ -1,7 +1,7 @@
 ---
 # Changer le Dockerfile = incrémenter ci_image_version (et l'image dans .gitlab-ci.yml).
 ci_image_name: homelab-ci
-ci_image_version: "1"
+ci_image_version: "2"
 ci_image_dir: /opt/homelab-ci
 # Image de base épinglée par empreinte : un tag peut changer, pas une empreinte.
 ci_image_base: "debian:trixie-slim@sha256:62bd423aeee912639ca8ee681c2b762cb3e25137e0a92b20be455898a9f034ad"
@@ -10,3 +10,7 @@ ci_image_teleport_version: "18.7.6"
 ci_image_gitleaks_version: "8.30.1"
 ci_image_gitleaks_sha256: "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb"
 ci_image_semgrep_version: "1.182.1"
+# Trivy : version postérieure à la compromission de mars 2026 (v0.69.4), publiée depuis plus de
+# deux semaines ; somme SHA-256 du fichier trivy_<version>_checksums.txt de la publication.
+ci_image_trivy_version: "0.76.2"
+ci_image_trivy_sha256: "bc0fc726e017b8927a62b2d3531d7a84ee01769daf5c99ed866dced54089fdbf"

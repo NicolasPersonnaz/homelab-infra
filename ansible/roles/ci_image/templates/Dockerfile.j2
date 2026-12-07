@@ -5,10 +5,10 @@ ENV DEBIAN_FRONTEND=noninteractive \
     PIPX_HOME=/opt/pipx \
     PIPX_BIN_DIR=/usr/local/bin
 
-# Outils Debian 13 : mêmes versions d'Ansible que sur la VM de gestion
+# Outils Debian 13 : mêmes versions d'Ansible que sur la VM de gestion, nmap pour le scan réseau
 RUN apt-get update \
  && apt-get install -y --no-install-recommends \
-      ca-certificates curl git openssh-client ansible ansible-lint yamllint pipx \
+      ca-certificates curl git openssh-client ansible ansible-lint yamllint pipx nmap \
  && rm -rf /var/lib/apt/lists/*
 
 # Dépôts signés : HashiCorp (terraform) et Teleport (tbot, tsh, tctl), versions épinglées
@@ -32,3 +32,10 @@ RUN curl -fsSLo /tmp/gitleaks.tar.gz \
 
 # semgrep : environnement Python isolé (pipx), version épinglée
 RUN pipx install semgrep=={{ ci_image_semgrep_version }}
+
+# Trivy : binaire officiel, somme SHA-256 vérifiée avant extraction
+RUN curl -fsSLo /tmp/trivy.tar.gz \
+      https://github.com/aquasecurity/trivy/releases/download/v{{ ci_image_trivy_version }}/trivy_{{ ci_image_trivy_version }}_Linux-64bit.tar.gz \
+ && echo "{{ ci_image_trivy_sha256 }}  /tmp/trivy.tar.gz" | sha256sum -c - \
+ && tar -xzf /tmp/trivy.tar.gz -C /usr/local/bin trivy \
+ && rm /tmp/trivy.tar.gz

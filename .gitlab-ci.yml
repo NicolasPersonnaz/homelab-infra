@@ -1,6 +1,6 @@
 # Image construite par le rôle Ansible ci_image sur la VM gitlab (pas de registre).
 default:
-  image: homelab-ci:1
+  image: homelab-ci:2
 
 # Un seul pipeline par push : celui de la merge request s'il y en a une, sinon celui de la branche.
 workflow:
@@ -117,10 +117,10 @@ deploy:
     - bash ci/deploy.sh
 
 # ---------------------------------------------------
-# AUDIT : Lynis sur toutes les VM env=homelab, rapports dans DefectDojo
+# AUDIT : Lynis, Trivy et nmap sur toutes les VM env=homelab, rapports dans DefectDojo
 # ---------------------------------------------------
-# Après chaque déploiement, et chaque semaine par un pipeline programmé (CI/CD > Schedules).
-lynis-audit:
+# Après chaque déploiement, et chaque semaine par un pipeline programmé (Build > Pipeline schedules).
+.audit:
   stage: deploy
   extends: .protected-main
   needs:
@@ -130,6 +130,18 @@ lynis-audit:
   id_tokens:
     TBOT_GITLAB_JWT:
       aud: $TELEPORT_CLUSTER
-  script:
-    - bash ci/audit.sh
 
+lynis-audit:
+  extends: .audit
+  script:
+    - bash ci/audit.sh lynis
+
+trivy-scan:
+  extends: .audit
+  script:
+    - bash ci/audit.sh trivy
+
+nmap-scan:
+  extends: .audit
+  script:
+    - bash ci/audit.sh nmap

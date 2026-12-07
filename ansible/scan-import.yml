@@ -1,0 +1,31 @@
+---
+# Import des rapports Trivy ou nmap dans DefectDojo, depuis la VM defectdojo.
+# Lancé par la CI (ci/audit.sh), qui a produit les rapports sans rien installer sur les VM.
+# -e audit_scan=<trivy|nmap> -e audit_report_dir=<dossier du contrôleur> obligatoires.
+- name: Import des rapports dans DefectDojo
+  hosts: defectdojo
+  become: true
+  vars:
+    audit_scans:
+      trivy:
+        scan_type: Trivy Scan
+        engagement: Scan Trivy continu (CI)
+        test_title: Trivy (CI)
+        ext: json
+        kev_check: true
+      nmap:
+        scan_type: Nmap Scan
+        engagement: Scan nmap continu (CI)
+        test_title: Nmap (CI)
+        ext: xml
+        kev_check: false
+    audit: "{{ audit_scans[audit_scan] }}"
+  roles:
+    - role: defectdojo_import
+      vars:
+        defectdojo_import_files: "{{ query('ansible.builtin.fileglob', audit_report_dir ~ '/*.' ~ audit.ext) }}"
+        defectdojo_import_ext: "{{ audit.ext }}"
+        defectdojo_import_scan_type: "{{ audit.scan_type }}"
+        defectdojo_import_engagement: "{{ audit.engagement }}"
+        defectdojo_import_test_title: "{{ audit.test_title }}"
+        defectdojo_import_kev_check: "{{ audit.kev_check }}"

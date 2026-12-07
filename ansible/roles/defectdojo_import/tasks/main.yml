@@ -27,11 +27,19 @@
     group: root
     mode: "0700"
 
-# Extension .txt : l'API refuse « .dat » alors que le parseur Lynis attend ce contenu.
+- name: Script de croisement avec le catalogue CISA KEV
+  ansible.builtin.template:
+    src: defectdojo-kev-check.j2
+    dest: /usr/local/sbin/defectdojo-kev-check
+    owner: root
+    group: root
+    mode: "0750"
+  when: defectdojo_import_kev_check
+
 - name: Déposer les rapports
   ansible.builtin.copy:
     src: "{{ item }}"
-    dest: "{{ defectdojo_import_dir }}/imports/{{ item | basename | splitext | first }}.txt"
+    dest: "{{ defectdojo_import_dir }}/imports/{{ item | basename | splitext | first }}.{{ defectdojo_import_ext }}"
     owner: root
     group: root
     mode: "0600"
@@ -43,8 +51,11 @@
   ansible.builtin.command:
     argv:
       - /usr/local/sbin/defectdojo-reimport
-      - "{{ defectdojo_import_dir }}/imports/{{ item | basename | splitext | first }}.txt"
+      - "{{ defectdojo_import_dir }}/imports/{{ item | basename | splitext | first }}.{{ defectdojo_import_ext }}"
       - "{{ item | basename | splitext | first }}"
+      - "{{ defectdojo_import_scan_type }}"
+      - "{{ defectdojo_import_engagement }}"
+      - "{{ defectdojo_import_test_title }}"
   loop: "{{ defectdojo_import_files }}"
   loop_control:
     label: "{{ item | basename | splitext | first }}"
@@ -60,8 +71,21 @@
 
 - name: Retirer les rapports importés
   ansible.builtin.file:
-    path: "{{ defectdojo_import_dir }}/imports/{{ item | basename | splitext | first }}.txt"
+    path: "{{ defectdojo_import_dir }}/imports/{{ item | basename | splitext | first }}.{{ defectdojo_import_ext }}"
     state: absent
   loop: "{{ defectdojo_import_files }}"
   loop_control:
     label: "{{ item | basename | splitext | first }}"
+
+- name: Croiser les failles actives avec le catalogue CISA KEV
+  ansible.builtin.command:
+    argv:
+      - /usr/local/sbin/defectdojo-kev-check
+  register: defectdojo_import_kev
+  changed_when: false
+  when: defectdojo_import_kev_check
+
+- name: Failles activement exploitées (KEV)
+  ansible.builtin.debug:
+    msg: "{{ defectdojo_import_kev.stdout_lines }}"
+  when: defectdojo_import_kev_check

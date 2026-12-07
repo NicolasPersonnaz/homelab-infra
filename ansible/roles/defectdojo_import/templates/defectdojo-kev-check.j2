@@ -1,0 +1,50 @@
+#!/usr/bin/env bash
+# {{ ansible_managed }}
+# Croise les failles Critical/High actives de DefectDojo avec le catalogue CISA KEV
+# (failles activement exploitées). Même principe que defectdojo-reimport : le jeton est
+# lu dans Django et ne quitte pas la VM (passé au seul processus Python, jamais affiché).
+set -euo pipefail
+
+cd {{ defectdojo_import_dir }}
+host=$(sed -n 's/^DD_ALLOWED_HOSTS=//p' config.env | cut -d, -f1)
+
+token=$(docker compose --env-file config.env --env-file secrets.env exec -T uwsgi \
+  python manage.py shell -c "
+from django.contrib.auth.models import User
+from rest_framework.authtoken.models import Token
+print(Token.objects.get_or_create(user=User.objects.get(username='admin'))[0].key)
+" | tail -n 1)
+
+DOJO_URL="https://${host}" DOJO_TOKEN="$token" KEV_URL="{{ defectdojo_import_kev_url }}" python3 - <<'PY'
+import json, os, urllib.request
+
+url, headers = os.environ["DOJO_URL"], {"Authorization": "Token " + os.environ["DOJO_TOKEN"]}
+
+
+def get(u):
+    return json.load(urllib.request.urlopen(urllib.request.Request(u, headers=headers), timeout=300))
+
+
+kev = json.load(urllib.request.urlopen(os.environ["KEV_URL"], timeout=60))
+catalog = {v["cveID"]: v for v in kev["vulnerabilities"]}
+products = {p["id"]: p["name"] for p in get(f"{url}/api/v2/products/?limit=200")["results"]}
+
+hits, counts = {}, {}
+for sev in ("Critical", "High"):
+    page = f"{url}/api/v2/findings/?active=true&severity={sev}&limit=200&related_fields=true"
+    while page:
+        d = get(page)
+        for f in d["results"]:
+            counts[sev] = counts.get(sev, 0) + 1
+            pid = (f.get("related_fields") or {}).get("test", {}).get("engagement", {}).get("product", {}).get("id")
+            for cve in {v["vulnerability_id"] for v in f.get("vulnerability_ids") or []} & catalog.keys():
+                k = (products.get(pid, "?"), cve, f.get("component_name"))
+                hits[k] = (sev, f.get("component_version"), catalog[cve]["dateAdded"], catalog[cve]["vulnerabilityName"])
+        page = d.get("next")
+
+print(f"Catalogue CISA KEV {kev.get('catalogVersion')} ({len(catalog)} CVE)")
+print("Failles actives : " + ", ".join(f"{s} {counts.get(s, 0)}" for s in ("Critical", "High")))
+print(f"Failles activement exploitées présentes : {len(hits) or 'aucune'}")
+for (vm, cve, comp), (sev, ver, added, name) in sorted(hits.items()):
+    print(f"  {vm} | {cve} | {comp} {ver} | {sev} | KEV depuis {added} | {name}")
+PY
