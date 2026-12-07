@@ -52,9 +52,7 @@ Détails : [terraform/README.md](terraform/README.md), [ansible/README.md](ansib
 | `security` | `gitleaks`, `semgrep` | Aucun secret dans tout l'historique Git, analyse statique |
 | `plan` | `terraform-plan` | Plan relu avant tout déploiement (branche `main` protégée) |
 | `deploy` | `deploy` (**manuel**) | Voir ci-dessous |
-| `deploy` | `lynis-audit` | Audit de configuration Lynis de toutes les VM `env=homelab` |
-| `deploy` | `trivy-scan` | CVE des paquets de chaque VM, croisées avec le catalogue CISA KEV |
-| `deploy` | `nmap-scan` | Tous les ports TCP ouverts de chaque VM, vus depuis le réseau local |
+| `deploy` | `lynis-audit`, `trivy-scan`, `nmap-scan` | Scans de sécurité : chaque semaine (pipeline programmé) ou à la demande (boutons manuels), jamais à chaque push |
 
 Ce que fait `deploy` ([ci/deploy.sh](ci/deploy.sh)) :
 
@@ -147,8 +145,9 @@ Trois scans, lancés par [ci/audit.sh](ci/audit.sh) sur toutes les VM `env=homel
 | `trivy-scan` | CVE des paquets Debian | Sans agent : seule la base `dpkg` est copiée par Teleport, Trivy l'analyse dans le job. Puis croisement des failles Critical/High avec le catalogue [CISA KEV](https://www.cisa.gov/known-exploited-vulnerabilities-catalog) (failles activement exploitées), affiché dans le journal du job |
 | `nmap-scan` | Ports TCP ouverts et services | Tous les ports, depuis le conteneur du runner : ce que voit une machine du réseau local |
 
-- **Automatique** : les trois jobs tournent après chaque `deploy`.
-- **Chaque semaine** : pipeline programmé sur `main` (**Build > Pipeline schedules**), le lundi à 6 h. Dans ce cas, le job `deploy` est exclu.
+- **Chaque semaine** : pipeline programmé sur `main` (**Build > Pipeline schedules**), le lundi à 6 h. Le job `deploy` en est exclu.
+- **À la demande** : sur un pipeline de `main`, boutons manuels (`allow_failure` : ils ne bloquent pas le pipeline). Pour tout lancer d'un coup : **Run** sur le pipeline programmé.
+- **Durées mesurées** (6 VM, pipeline 36) : Lynis 2 min 19, Trivy 2 min 47, nmap 25 min 34 (tous les ports TCP). C'est pourquoi aucun scan ne tourne à chaque push.
 - **Résultat** : dans DefectDojo, un produit par VM, avec un engagement par scan (« Audit Lynis continu (CI) », « Scan Trivy continu (CI) », « Scan nmap continu (CI) »). Chaque scan met à jour le même test (`reimport`) : les failles corrigées et les ports refermés sont fermés, les nouveaux sont ajoutés.
 - **Une seule VM** : `tsh ssh root@<vm>` puis `lynis audit system --quick`, ou relancer le job concerné.
 

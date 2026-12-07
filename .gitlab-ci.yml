@@ -119,13 +119,17 @@ deploy:
 # ---------------------------------------------------
 # AUDIT : Lynis, Trivy et nmap sur toutes les VM env=homelab, rapports dans DefectDojo
 # ---------------------------------------------------
-# Après chaque déploiement, et chaque semaine par un pipeline programmé (Build > Pipeline schedules).
+# Chaque semaine par le pipeline programmé (Build > Pipeline schedules). Sinon à la demande :
+# bouton manuel sur main, qui ne bloque pas le pipeline (nmap seul dure environ 25 min).
 .audit:
   stage: deploy
-  extends: .protected-main
-  needs:
-    - job: deploy
-      optional: true
+  rules:
+    - if: $CI_COMMIT_BRANCH != $CI_DEFAULT_BRANCH || $CI_COMMIT_REF_PROTECTED != "true"
+      when: never
+    - if: $CI_PIPELINE_SOURCE == "schedule"
+    - when: manual
+      allow_failure: true
+  needs: []
   resource_group: homelab
   id_tokens:
     TBOT_GITLAB_JWT:
