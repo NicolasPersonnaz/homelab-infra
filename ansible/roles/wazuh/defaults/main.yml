@@ -1,0 +1,13 @@
+---
+# Assistant d'installation officiel, épinglé : il installe cette version exacte
+# (indexer, manager + filebeat, dashboard). La changer = montée de version à préparer.
+wazuh_version: "4.14.11"
+wazuh_install_url: "https://packages.wazuh.com/{{ wazuh_version.rsplit('.', 1)[0] }}/wazuh-install.sh"
+# Empreinte de wazuh-install.sh (version 4.14.11), vérifiée au téléchargement
+wazuh_install_sha256: "562387455e91b7bad06e7cb6fb21fc1cc3666c7e4dce7500c93c5286785ebf35"
+wazuh_dir: /opt/wazuh
+# Même domaine que GitLab, repris de l'inventaire (rien de réel dans le dépôt)
+wazuh_hostname: "wazuh.{{ hostvars[groups['gitlab'][0]]['gitlab_hostname'].split('.', 1)[1] }}"
+wazuh_ip: "{{ ansible_default_ipv4.address }}"
+wazuh_tls_dir: /etc/ssl/homelab
+wazuh_packages: [wazuh-indexer, wazuh-manager, filebeat, wazuh-dashboard]

@@ -1,0 +1,14 @@
+---
+# Lancé depuis la VM de gestion (la CA interne y est) : la CI s'occupe de la baseline,
+# du durcissement et du pare-feu (homelab.yml), ce playbook installe Wazuh.
+- name: Wazuh tout-en-un (indexer, manager, dashboard, HTTPS par la CA interne)
+  hosts: wazuh
+  become: true
+  roles:
+    - role: internal_tls
+      vars:
+        internal_tls_hostname: "{{ wazuh_hostname }}"
+        internal_tls_ip: "{{ wazuh_ip }}"
+    - wazuh
+    - role: restic
+      tags: [restic]

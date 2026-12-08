@@ -1,0 +1,8 @@
+---
+- name: Redémarrer le tableau de bord Wazuh
+  ansible.builtin.systemd:
+    name: wazuh-dashboard
+    state: restarted
+  listen:
+    - redémarrer wazuh-dashboard
+    - certificat interne modifié

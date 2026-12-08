@@ -1,0 +1,24 @@
+---
+# Wazuh : tableau de bord en HTTPS ouvert au LAN. Réception des événements (1514) et
+# inscription des agents (1515) : seulement depuis les VM du homelab (sortie Terraform).
+hardening_firewall_tcp_ports: [443]
+hardening_firewall_restricted_ports:
+  - port: 1514
+    sources: "{{ homelab_vm_ips | default([]) }}"
+  - port: 1515
+    sources: "{{ homelab_vm_ips | default([]) }}"
+# Le manager a son agent intégré (000)
+wazuh_agent_enabled: false
+# Base d'alertes, files d'attente et journaux : changent en permanence
+hardening_aide_exclusions:
+  - /var/ossec
+  - /var/lib/wazuh-indexer
+  - /var/log/wazuh-indexer
+  - /usr/share/wazuh-dashboard/data
+  - /var/lib/filebeat
+
+# Sauvegarde hebdomadaire vers le NAS (rôle restic) : configuration, règles locales, clés
+# des agents, certificats et mots de passe. Les alertes indexées ne sont pas sauvegardées.
+restic_paths:
+  - /var/ossec/etc
+  - /opt/wazuh/wazuh-install-files.tar

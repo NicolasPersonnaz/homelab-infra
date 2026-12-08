@@ -1,0 +1,60 @@
+---
+- name: Version installée de l'agent
+  ansible.builtin.command: dpkg-query -W -f=${Version} wazuh-agent
+  register: wazuh_agent_installed
+  changed_when: false
+  failed_when: false
+  # Lecture seule : exécutée aussi en --check
+  check_mode: false
+
+# En --check, le dépôt n'est pas ajouté : l'installation ne peut pas être simulée.
+- name: Arrêter le rôle en simulation sur une VM sans agent
+  ansible.builtin.meta: end_role
+  when: ansible_check_mode and wazuh_agent_installed.rc != 0
+
+- name: Clé de signature du dépôt Wazuh (empreinte vérifiée)
+  ansible.builtin.get_url:
+    url: "{{ wazuh_agent_key_url }}"
+    dest: /usr/share/keyrings/wazuh.asc
+    checksum: "sha256:{{ wazuh_agent_key_sha256 }}"
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Dépôt APT de Wazuh (signé par cette clé seulement)
+  ansible.builtin.copy:
+    content: "deb [signed-by=/usr/share/keyrings/wazuh.asc] {{ wazuh_agent_repo }} stable main\n"
+    dest: /etc/apt/sources.list.d/wazuh.list
+    owner: root
+    group: root
+    mode: "0644"
+  register: wazuh_agent_repo_file
+
+# L'adresse du manager est lue à l'installation : un premier démarrage s'inscrit directement.
+- name: Installer l'agent (version épinglée)
+  ansible.builtin.apt:
+    name: "wazuh-agent={{ wazuh_agent_version }}-1"
+    update_cache: "{{ wazuh_agent_repo_file.changed }}"
+    allow_change_held_packages: true
+  environment:
+    WAZUH_MANAGER: "{{ wazuh_agent_manager }}"
+  when: wazuh_agent_installed.stdout != wazuh_agent_version ~ '-1'
+  notify: Redémarrer l'agent Wazuh
+
+- name: Bloquer les mises à jour de l'agent
+  ansible.builtin.dpkg_selections:
+    name: wazuh-agent
+    selection: hold
+
+- name: Adresse du manager
+  ansible.builtin.replace:
+    path: /var/ossec/etc/ossec.conf
+    regexp: '<address>[^<]*</address>'
+    replace: "<address>{{ wazuh_agent_manager }}</address>"
+  notify: Redémarrer l'agent Wazuh
+
+- name: Activer l'agent
+  ansible.builtin.systemd:
+    name: wazuh-agent
+    enabled: true
+    state: started

@@ -1,0 +1,114 @@
+---
+# OpenSearch (wazuh-indexer) refuse de démarrer en dessous de cette valeur
+- name: Zones mémoire de l'indexeur
+  ansible.posix.sysctl:
+    name: vm.max_map_count
+    value: "262144"
+    sysctl_file: /etc/sysctl.d/90-wazuh.conf
+    state: present
+
+- name: Dossier de Wazuh
+  ansible.builtin.file:
+    path: "{{ wazuh_dir }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0700"
+
+- name: Assistant d'installation officiel (empreinte vérifiée)
+  ansible.builtin.get_url:
+    url: "{{ wazuh_install_url }}"
+    dest: "{{ wazuh_dir }}/wazuh-install.sh"
+    checksum: "sha256:{{ wazuh_install_sha256 }}"
+    owner: root
+    group: root
+    mode: "0700"
+
+# Tout-en-un : certificats internes et mots de passe générés sur la VM, rangés dans
+# wazuh-install-files.tar (lisible par root seul), jamais affichés ni transmis.
+# -i : Debian n'est pas dans la liste « recommandée » de l'assistant (simple avertissement).
+# Une seule fois : wazuh-install-files.tar sert de témoin.
+- name: Installation tout-en-un (une seule fois, environ 10 minutes)
+  ansible.builtin.shell: |
+    set -o pipefail
+    umask 077
+    bash wazuh-install.sh -a -i > install.log 2>&1
+  args:
+    chdir: "{{ wazuh_dir }}"
+    creates: "{{ wazuh_dir }}/wazuh-install-files.tar"
+    executable: /bin/bash
+  async: 3600
+  poll: 15
+  no_log: true
+
+- name: Droits des fichiers d'installation (certificats, mots de passe)
+  ansible.builtin.file:
+    path: "{{ wazuh_dir }}/{{ item }}"
+    owner: root
+    group: root
+    mode: "0600"
+  loop: [wazuh-install-files.tar, install.log]
+
+# Montée de version volontaire uniquement : jamais par apt upgrade (indexer, manager et
+# dashboard doivent changer ensemble, dans l'ordre de la documentation).
+- name: Bloquer les mises à jour des paquets Wazuh
+  ansible.builtin.dpkg_selections:
+    name: "{{ item }}"
+    selection: hold
+  loop: "{{ wazuh_packages }}"
+
+# Le tableau de bord sert le certificat de la CA interne (celui de l'assistant est auto-signé)
+- name: Certificat interne pour le tableau de bord
+  ansible.builtin.copy:
+    src: "{{ wazuh_tls_dir }}/{{ wazuh_hostname }}.{{ item.ext }}"
+    dest: "/etc/wazuh-dashboard/certs/homelab.{{ item.ext }}"
+    remote_src: true
+    owner: wazuh-dashboard
+    group: wazuh-dashboard
+    mode: "{{ item.mode }}"
+  loop:
+    - { ext: crt, mode: "0444" }
+    - { ext: key, mode: "0400" }
+  notify: redémarrer wazuh-dashboard
+
+- name: Utiliser le certificat interne
+  ansible.builtin.lineinfile:
+    path: /etc/wazuh-dashboard/opensearch_dashboards.yml
+    regexp: '^{{ item.key | regex_escape }}:'
+    line: '{{ item.key }}: "{{ item.value }}"'
+  loop:
+    - { key: server.ssl.certificate, value: /etc/wazuh-dashboard/certs/homelab.crt }
+    - { key: server.ssl.key, value: /etc/wazuh-dashboard/certs/homelab.key }
+  notify: redémarrer wazuh-dashboard
+
+- name: Modèle cloud-init de /etc/hosts présent ?
+  ansible.builtin.stat:
+    path: /etc/cloud/templates/hosts.debian.tmpl
+  register: wazuh_hosts_template
+
+- name: Résolution locale du nom Wazuh
+  ansible.builtin.lineinfile:
+    path: "{{ item }}"
+    regexp: '\s{{ wazuh_hostname | regex_escape }}$'
+    line: "{{ wazuh_ip }} {{ wazuh_hostname }}"
+  loop: "{{ ['/etc/hosts'] + (['/etc/cloud/templates/hosts.debian.tmpl'] if wazuh_hosts_template.stat.exists else []) }}"
+
+- name: Services Wazuh démarrés au boot
+  ansible.builtin.systemd:
+    name: "{{ item }}"
+    enabled: true
+    state: started
+  loop: [wazuh-indexer, wazuh-manager, filebeat, wazuh-dashboard]
+
+- name: Appliquer la configuration du tableau de bord
+  ansible.builtin.meta: flush_handlers
+
+- name: Vérifier que le tableau de bord répond en HTTPS avec un certificat valide
+  ansible.builtin.uri:
+    url: "https://{{ wazuh_hostname }}/app/login"
+    ca_path: /usr/local/share/ca-certificates/homelab-ca.crt
+    status_code: 200
+  register: wazuh_login
+  until: wazuh_login.status == 200
+  retries: 30
+  delay: 10

@@ -11,3 +11,6 @@ homelab_admin_sources:
 
 # VM de supervision (même adresse que dans terraform/vms.tf) : destination des collecteurs OTel
 homelab_monitoring_ip: 192.168.1.73
+
+# VM wazuh (même adresse que dans terraform/vms.tf) : manager des agents Wazuh
+homelab_siem_ip: 192.168.1.76

@@ -25,6 +25,7 @@ flowchart LR
 | `gitlab` | GitLab CE (Omnibus) et runner Docker | `gitlab.yml` (depuis `gestion`) |
 | `defectdojo` | Suivi des vulnérabilités (rapports Lynis) | CI (`homelab.yml`), puis `defectdojo.yml` |
 | `grafana` | Prometheus (réception des métriques) et Grafana | CI (`homelab.yml`), puis `grafana.yml` |
+| `wazuh` | SIEM : Wazuh tout-en-un, agents sur toutes les VM | CI (`homelab.yml`), puis `wazuh.yml` |
 | `lynis-test` | Référence « avant durcissement », volontairement **non durcie** | CI (`homelab.yml`) |
 | `hardening-test` | Développement du rôle de durcissement | CI (`homelab.yml`) |
 | `opnsense` | Pare-feu du réseau de lab isolé (`vmbr1`) | à la console puis interface web ([docs/opnsense.md](docs/opnsense.md)) |
@@ -42,7 +43,7 @@ docs/        audit Lynis de référence, réseau de lab OPNsense
 .gitlab-ci.yml
 ```
 
-Détails : [terraform/README.md](terraform/README.md), [ansible/README.md](ansible/README.md), et les README des rôles `gitlab`, `defectdojo`, `hardening`, `monitoring`, `restic`, `proxmox_snapshot`, ainsi que [nas/rest-server](nas/rest-server/README.md) et [nas/restic-maintenance](nas/restic-maintenance/README.md).
+Détails : [terraform/README.md](terraform/README.md), [ansible/README.md](ansible/README.md), et les README des rôles `gitlab`, `defectdojo`, `hardening`, `monitoring`, `wazuh`, `restic`, `proxmox_snapshot`, ainsi que [nas/rest-server](nas/rest-server/README.md) et [nas/restic-maintenance](nas/restic-maintenance/README.md).
 
 ## Le pipeline
 
@@ -99,7 +100,7 @@ ansible-lint --profile production
 ansible-playbook homelab.yml --check --diff   # ou gitlab.yml, grafana.yml…
 ```
 
-Les VM créées par Terraform sont configurées par le job `deploy`. Les applications qui ont besoin de la CA interne (`gitlab`, `defectdojo`, `grafana`) ont leur playbook, lancé depuis `gestion`, où se trouve la clé de la CA.
+Les VM créées par Terraform sont configurées par le job `deploy`. Les applications qui ont besoin de la CA interne (`gitlab`, `defectdojo`, `grafana`, `wazuh`) ont leur playbook, lancé depuis `gestion`, où se trouve la clé de la CA.
 
 ### Sauvegarder, restaurer, revenir en arrière
 

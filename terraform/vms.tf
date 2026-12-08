@@ -49,5 +49,12 @@ variable "vms" {
       memory    = 8192
       disk_size = 80
     }
+    # SIEM : Wazuh tout-en-un (indexer, manager, tableau de bord)
+    wazuh = {
+      ip        = "192.168.1.76"
+      cores     = 4
+      memory    = 8192
+      disk_size = 60
+    }
   }
 }
