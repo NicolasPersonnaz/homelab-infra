@@ -16,7 +16,7 @@
   ansible.builtin.get_url:
     url: "{{ wazuh_agent_key_url }}"
     dest: /usr/share/keyrings/wazuh.asc
-    checksum: "sha256:{{ wazuh_agent_key_sha256 }}"
+    checksum: "sha256:{{ wazuh_agent_signer_sha256 }}"
     owner: root
     group: root
     mode: "0644"

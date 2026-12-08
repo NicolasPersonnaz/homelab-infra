@@ -5,4 +5,4 @@ wazuh_agent_manager: "{{ homelab_siem_ip }}"
 wazuh_agent_repo: "https://packages.wazuh.com/4.x/apt/"
 wazuh_agent_key_url: "https://packages.wazuh.com/key/GPG-KEY-WAZUH"
 # Clé de signature Wazuh 0DCF CA55 47B1 9D2A 6099 5060 96B3 EE5F 2911 1145 (expire le 2027-05-15)
-wazuh_agent_key_sha256: "a378ca8dfa6b72122df288f64a0cde54f1cbfa3db9b43e6865cb73def35b5b17"
+wazuh_agent_signer_sha256: "a378ca8dfa6b72122df288f64a0cde54f1cbfa3db9b43e6865cb73def35b5b17"
