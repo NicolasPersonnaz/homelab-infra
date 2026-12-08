@@ -23,7 +23,16 @@ Toutes les VM sont sur le même hôte Proxmox : un pont sans port physique suffi
 ## Prérequis (sur Proxmox, une fois)
 
 1. Pont `vmbr1` : **sans** IPv4/IPv6, sans passerelle, sans port, démarrage automatique. Si une adresse y était définie, la retirer puis **Appliquer la configuration** (Système > Réseau).
-2. ISO d'OPNsense sur le stockage `local` (`local:iso/opnsense-26.1-FINAL.iso`, sinon adapter `var.opnsense.iso` dans `terraform/opnsense.tf`).
+2. ISO d'OPNsense sur le stockage `local`, téléchargée depuis le site officiel et vérifiée (une ISO tronquée ou mal décompressée démarre le noyau puis s'arrête sur `mountroot: unable to (re-)mount root`) :
+   ```bash
+   cd /var/lib/vz/template/iso
+   v=26.1.6
+   wget https://pkg.opnsense.org/releases/26.1/OPNsense-$v-dvd-amd64.iso.bz2 \
+        https://pkg.opnsense.org/releases/26.1/OPNsense-$v-checksums-amd64.sha256
+   grep dvd OPNsense-$v-checksums-amd64.sha256 | sed 's/^SHA256 (\(.*\)) = \(.*\)$/\2  \1/' | sha256sum -c -
+   bunzip2 OPNsense-$v-dvd-amd64.iso.bz2
+   ```
+   Le nom de fichier doit correspondre à `var.opnsense.iso` dans `terraform/opnsense.tf`.
 
 Le jeton Terraform n'a pas le droit de créer un pont ni de télécharger une ISO (`PVEVMAdmin`, `PVEDatastoreUser`) : ces deux gestes restent manuels. Le droit `SDN.Use` déjà accordé sur `/sdn/zones/localnetwork` couvre `vmbr1`.
 
