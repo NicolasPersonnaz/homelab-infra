@@ -26,9 +26,9 @@ Toutes les VM sont sur le même hôte Proxmox : un pont sans port physique suffi
 2. ISO d'OPNsense sur le stockage `local`, téléchargée depuis le site officiel et vérifiée (une ISO tronquée ou mal décompressée démarre le noyau puis s'arrête sur `mountroot: unable to (re-)mount root`) :
    ```bash
    cd /var/lib/vz/template/iso
-   v=26.1.6
-   wget https://pkg.opnsense.org/releases/26.1/OPNsense-$v-dvd-amd64.iso.bz2 \
-        https://pkg.opnsense.org/releases/26.1/OPNsense-$v-checksums-amd64.sha256
+   v=26.7
+   wget https://pkg.opnsense.org/releases/$v/OPNsense-$v-dvd-amd64.iso.bz2 \
+        https://pkg.opnsense.org/releases/$v/OPNsense-$v-checksums-amd64.sha256
    grep dvd OPNsense-$v-checksums-amd64.sha256 | sed 's/^SHA256 (\(.*\)) = \(.*\)$/\2  \1/' | sha256sum -c -
    bunzip2 OPNsense-$v-dvd-amd64.iso.bz2
    ```
@@ -38,7 +38,7 @@ Le jeton Terraform n'a pas le droit de créer un pont ni de télécharger une IS
 
 ## Installation
 
-1. Job `deploy` : la VM `opnsense` est créée, WAN débranché.
+1. Job `deploy` : la VM `opnsense` est créée, WAN débranché. Pour repartir d'un disque vierge (installation ratée), lancer le job avec `REPLACE_VMS=proxmox_virtual_environment_vm.opnsense`.
 2. Console Proxmox de la VM : se connecter en `installer` / `opnsense`, installer (UFS ou ZFS, disque `da0`), définir le mot de passe `root`, redémarrer. Le disque démarre avant l'ISO.
 3. Menu console, option **1** (affecter les interfaces) : pas de LAGG ni de VLAN, **WAN = `vtnet1`**, **LAN = `vtnet0`**. Vérifier avec les adresses MAC affichées dans Proxmox (Matériel).
 4. Option **2**, LAN : `10.10.10.1/24`, pas de passerelle, serveur DHCP **désactivé** (les VM du lab ont une IP fixe par cloud-init).
@@ -60,7 +60,7 @@ Depuis le poste, `https://192.168.1.75` :
    - autoriser `LAN net` → tout (Internet).
    Supprimer les règles par défaut « LAN net → any » (IPv4 et IPv6) qui précèdent.
 5. **Système > Paramètres > Administration** : écouter seulement sur le LAN et le WAN, désactiver la connexion `root` en SSH par mot de passe (clé uniquement).
-6. **Système > Firmware** : mettre à jour vers la dernière version (26.7).
+6. **Système > Firmware** : appliquer les mises à jour mineures.
 
 ## Vérifier
 

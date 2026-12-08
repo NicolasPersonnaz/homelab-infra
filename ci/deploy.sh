@@ -39,8 +39,12 @@ echo "== 3. Terraform"
 # de ce job-là. REPLACE_VMS (saisie au lancement du job manuel) la fait recréer. Jamais
 # automatique : une VM absente de Teleport peut simplement avoir un agent arrêté.
 replace_args=()
+# Un nom de VM du catalogue, ou une adresse Terraform complète (ex. proxmox_virtual_environment_vm.opnsense)
 for vm in ${REPLACE_VMS:-}; do
-  replace_args+=("-replace=proxmox_virtual_environment_vm.vm[\"$vm\"]")
+  case $vm in
+    *.*) replace_args+=("-replace=$vm") ;;
+    *) replace_args+=("-replace=proxmox_virtual_environment_vm.vm[\"$vm\"]") ;;
+  esac
 done
 (
   cd terraform
