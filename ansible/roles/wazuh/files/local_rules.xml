@@ -1,0 +1,99 @@
+<!-- Règles locales du homelab (versionnées dans le dépôt, déployées par le rôle wazuh).
+     Identifiants 100100 à 100199. Niveau < 3 : événement non indexé (bruit connu).
+     Tester une ligne de journal : /var/ossec/bin/wazuh-logtest -->
+
+<group name="local,homelab,">
+
+  <!-- Bruit connu : réduit ou supprimé -->
+
+  <!-- Le Lynis nocturne écrit ses conseils dans le journal (« Logging failed login attempts »,
+       « authentication errors ») : la règle 2501 y voit un échec de connexion. -->
+  <rule id="100100" level="0">
+    <if_sid>2501</if_sid>
+    <program_name>^lynis$</program_name>
+    <description>Lynis : conseil d'audit, pas un échec de connexion</description>
+  </rule>
+
+  <!-- Contrôle AIDE quotidien : signale les fichiers changés depuis sa base de référence
+       (mises à jour, déploiements). Le détail est dans le rapport d'AIDE, pas dans cette alerte. -->
+  <rule id="100101" level="5">
+    <if_sid>80717</if_sid>
+    <field name="audit.exe">/usr/bin/aide</field>
+    <description>AIDE : fichiers modifiés depuis la base de référence (contrôle quotidien)</description>
+    <group>aide,</group>
+  </rule>
+
+  <!-- Ansible (CI ou gestion) : un sudo par tâche, attendu -->
+  <rule id="100102" level="2">
+    <if_sid>5402,5403</if_sid>
+    <regex type="pcre2">^\s*ansible : </regex>
+    <description>sudo par le compte ansible (automatisation)</description>
+  </rule>
+
+  <!-- Sessions PAM ouvertes et fermées par sudo : déjà couvertes par les règles sudo -->
+  <rule id="100103" level="2">
+    <if_sid>5501,5502</if_sid>
+    <match>sudo:session</match>
+    <description>Session PAM de sudo (couverte par les règles sudo)</description>
+  </rule>
+
+  <!-- dpkg écrit « half-configured » puis « installed » pour chaque paquet : le second suffit -->
+  <rule id="100104" level="0">
+    <if_sid>2904</if_sid>
+    <description>Dpkg : paquet à moitié configuré (étape intermédiaire, doublon de 2902)</description>
+  </rule>
+
+  <!-- Détections propres au homelab -->
+
+  <!-- Tous les accès humains passent par Teleport (connexion directe en root, sans sudo) -->
+  <rule id="100110" level="8">
+    <if_sid>5402,5403</if_sid>
+    <regex type="pcre2" negate="yes">^\s*ansible : </regex>
+    <description>sudo vers root par $(srcuser), qui n'est pas le compte d'automatisation</description>
+    <group>privilege_escalation,</group>
+    <mitre>
+      <id>T1548.003</id>
+    </mitre>
+  </rule>
+
+  <!-- Teleport ne passe pas par sshd : une connexion sshd réussie est un accès direct.
+       Seule gestion y a droit (pare-feu) ; l'amorçage d'une VM neuve par la CI apparaît aussi ici. -->
+  <rule id="100111" level="10">
+    <if_sid>5715</if_sid>
+    <srcip negate="yes">192.168.1.42</srcip>
+    <description>Connexion SSH directe (hors Teleport) de $(dstuser) depuis $(srcip)</description>
+    <group>authentication_success,</group>
+    <mitre>
+      <id>T1021.004</id>
+    </mitre>
+  </rule>
+
+  <rule id="100112" level="10">
+    <if_group>syscheck</if_group>
+    <field name="file">authorized_keys</field>
+    <description>Clés SSH autorisées modifiées : $(file)</description>
+    <group>persistence,</group>
+    <mitre>
+      <id>T1098.004</id>
+    </mitre>
+  </rule>
+
+  <rule id="100113" level="10">
+    <if_group>syscheck</if_group>
+    <field name="file">^/etc/teleport.yaml$</field>
+    <description>Configuration de l'agent Teleport modifiée</description>
+    <mitre>
+      <id>T1556</id>
+    </mitre>
+  </rule>
+
+  <rule id="100114" level="10">
+    <if_sid>40700</if_sid>
+    <match>Stopped nftables.service|nftables.service: Deactivated</match>
+    <description>Pare-feu nftables arrêté</description>
+    <mitre>
+      <id>T1562.004</id>
+    </mitre>
+  </rule>
+
+</group>

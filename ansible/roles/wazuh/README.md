@@ -39,6 +39,15 @@ tsh ssh root@wazuh "tar -xOf /opt/wazuh/wazuh-install-files.tar wazuh-install-fi
 
 Le tableau de bord est sur `https://wazuh.<domaine>` (nom à ajouter dans le DNS ou le `/etc/hosts` du poste). Les agents inscrits avant l'installation du manager réessaient seuls.
 
+## Règles et configuration des agents
+
+Versionnées dans `files/`, jamais modifiées depuis le tableau de bord (le rôle les écraserait) :
+
+- `local_rules.xml` : bruit connu réduit (Lynis, AIDE, sudo d'Ansible) et détections propres au homelab (sudo par un autre compte qu'`ansible`, SSH direct hors `gestion`, clés SSH ou configuration Teleport modifiées, pare-feu arrêté). Le manager vérifie les règles (`wazuh-analysisd -t`) avant de redémarrer.
+- `agent.conf` : configuration poussée à tous les agents par le manager (surveillance en temps réel des clés SSH et de `/etc/teleport.yaml`).
+
+Tester une ligne de journal contre les règles : `/var/ossec/bin/wazuh-logtest` sur la VM `wazuh`.
+
 ## Sauvegarde
 
 `restic_paths` (`host_vars/wazuh.yml`) : configuration et règles locales (`/var/ossec/etc`, dont les clés des agents), certificats et mots de passe. Les alertes indexées ne sont pas sauvegardées.
@@ -46,5 +55,4 @@ Le tableau de bord est sur `https://wazuh.<domaine>` (nom à ajouter dans le DNS
 ## Suite
 
 - Journaux d'audit de Teleport (connexions, commandes) envoyés à Wazuh.
-- Règles de détection locales versionnées dans le dépôt.
 - Journaux d'OPNsense (syslog) une fois le réseau de lab en place.

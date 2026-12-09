@@ -6,3 +6,16 @@
   listen:
     - redémarrer wazuh-dashboard
     - certificat interne modifié
+
+# Les deux handlers écoutent le même sujet et s'exécutent dans cet ordre :
+# règles et configuration vérifiées avant le redémarrage.
+- name: Vérifier la configuration du manager
+  ansible.builtin.command: /var/ossec/bin/wazuh-analysisd -t
+  changed_when: false
+  listen: redémarrer wazuh-manager
+
+- name: Redémarrer le manager Wazuh
+  ansible.builtin.systemd:
+    name: wazuh-manager
+    state: restarted
+  listen: redémarrer wazuh-manager

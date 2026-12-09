@@ -93,6 +93,26 @@
     line: "{{ wazuh_ip }} {{ wazuh_hostname }}"
   loop: "{{ ['/etc/hosts'] + (['/etc/cloud/templates/hosts.debian.tmpl'] if wazuh_hosts_template.stat.exists else []) }}"
 
+# Règles locales et configuration centralisée des agents : versionnées dans le dépôt
+# (files/), jamais modifiées depuis le tableau de bord (elles seraient écrasées ici).
+- name: Règles de détection locales
+  ansible.builtin.copy:
+    src: local_rules.xml
+    dest: /var/ossec/etc/rules/local_rules.xml
+    owner: wazuh
+    group: wazuh
+    mode: "0660"
+  notify: redémarrer wazuh-manager
+
+- name: Configuration centralisée des agents (groupe default)
+  ansible.builtin.copy:
+    src: agent.conf
+    dest: /var/ossec/etc/shared/default/agent.conf
+    owner: wazuh
+    group: wazuh
+    mode: "0660"
+    validate: /var/ossec/bin/verify-agent-conf -f %s
+
 - name: Services Wazuh démarrés au boot
   ansible.builtin.systemd:
     name: "{{ item }}"
