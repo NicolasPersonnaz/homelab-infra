@@ -6,3 +6,25 @@
   become: true
   roles:
     - wazuh_agent
+
+# ALZ porte l'étiquette Teleport env=homelab : les scans hebdomadaires (ci/audit.sh) s'y
+# connectent en ansible à travers Teleport, comme sur les VM créées par Terraform.
+- name: Compte des scans sur ALZ
+  hosts: alz
+  become: true
+  tasks:
+    - name: Compte ansible (connexion par Teleport seulement, pas de clé ni de mot de passe)
+      ansible.builtin.user:
+        name: ansible
+        shell: /bin/bash
+        password: "!"
+        create_home: true
+
+    - name: Sudo sans mot de passe pour le compte ansible
+      ansible.builtin.copy:
+        content: "ansible ALL=(ALL) NOPASSWD:ALL\n"
+        dest: /etc/sudoers.d/90-ansible
+        owner: root
+        group: root
+        mode: "0440"
+        validate: visudo -cf %s

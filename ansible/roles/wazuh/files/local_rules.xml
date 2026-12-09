@@ -113,7 +113,7 @@
     <if_sid>100120</if_sid>
     <field name="event">^user.login$</field>
     <field name="success">^false$</field>
-    <description>Teleport : échec de connexion de $(dstuser) ($(error))</description>
+    <description>Teleport : échec de connexion de $(dstuser) depuis $(addr.remote) ($(error))</description>
     <group>authentication_failed,</group>
     <mitre>
       <id>T1110</id>

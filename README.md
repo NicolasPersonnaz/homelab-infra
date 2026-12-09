@@ -33,7 +33,7 @@ flowchart LR
 
 La liste des VM est dans [`terraform/vms.tf`](terraform/vms.tf).
 
-Machines hors Terraform (inventaire `[externes]`) : `alz` (serveur web, CrowdSec) et `teleport` (serveur Teleport). Seul l'agent Wazuh y est géré, par `externes.yml` depuis `gestion` ; elles ne passent jamais par `homelab.yml`.
+Machines hors Terraform (inventaire `[externes]`) : `alz` (serveur web, CrowdSec) et `teleport` (serveur Teleport). Seuls l'agent Wazuh et, sur `alz`, le compte `ansible` des scans hebdomadaires (étiquette Teleport `env=homelab`) y sont gérés, par `externes.yml` depuis `gestion` ; elles ne passent jamais par `homelab.yml`.
 
 ## Organisation du dépôt
 
