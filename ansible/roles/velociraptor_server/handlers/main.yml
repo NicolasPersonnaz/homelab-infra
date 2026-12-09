@@ -1,0 +1,6 @@
+---
+- name: Redémarrer Velociraptor
+  ansible.builtin.systemd:
+    name: velociraptor
+    state: restarted
+    daemon_reload: true

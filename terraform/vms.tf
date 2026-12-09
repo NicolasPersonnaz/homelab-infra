@@ -56,5 +56,12 @@ variable "vms" {
       memory    = 8192
       disk_size = 60
     }
+    # Réponse à incident : IRIS (dossiers d'incident) et Velociraptor (collecte forensique)
+    dfir = {
+      ip        = "192.168.1.77"
+      cores     = 4
+      memory    = 6144
+      disk_size = 80
+    }
   }
 }

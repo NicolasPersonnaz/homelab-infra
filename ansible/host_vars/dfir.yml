@@ -1,0 +1,30 @@
+---
+# DFIR : IRIS (Docker, HTTPS 443) et Velociraptor (interface 8889, ouvertes au LAN).
+# Point d'entrée des agents Velociraptor (8000) : seulement depuis les VM du homelab.
+hardening_firewall_tcp_ports: [443, 8889]
+hardening_firewall_restricted_ports:
+  - port: 8000
+    sources: "{{ homelab_vm_ips | default([]) }}"
+# Docker est installé par dfir.yml : pare-feu en mode « hôte Docker » dès la création
+hardening_docker_host: true
+# Le serveur n'a pas besoin de son propre agent
+velociraptor_client_enabled: false
+# Base IRIS, collectes et journaux : changent en permanence
+hardening_aide_exclusions:
+  - /var/lib/docker
+  - /var/lib/velociraptor
+  - /var/log/velociraptor
+
+# Sauvegarde hebdomadaire vers le NAS (rôle restic) : base IRIS (dossiers d'incident),
+# secrets d'IRIS, configuration et compte de Velociraptor. Les collectes ne sont pas sauvegardées.
+restic_paths:
+  - /var/backups/iris
+  - /opt/iris/env.d
+  - /etc/velociraptor
+restic_pre_commands:
+  - install -d -m 700 /var/backups/iris
+  - >-
+    docker exec iriswebapp_db sh -c 'pg_dump -U "$POSTGRES_USER" -d iris_db --clean --if-exists'
+    > /var/backups/iris/iris.sql
+restic_post_commands:
+  - rm -f /var/backups/iris/iris.sql

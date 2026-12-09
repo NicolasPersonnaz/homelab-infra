@@ -1,0 +1,33 @@
+---
+- name: Dossier de l'archive téléchargée
+  ansible.builtin.file:
+    path: /var/cache/velociraptor
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Télécharger Velociraptor (empreinte vérifiée)
+  ansible.builtin.get_url:
+    url: "{{ velociraptor_client_url }}"
+    dest: "/var/cache/velociraptor/velociraptor-{{ velociraptor_client_version }}.gz"
+    checksum: "sha256:{{ velociraptor_client_sha256 }}"
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Décompresser la version épinglée
+  ansible.builtin.shell: |
+    set -o pipefail
+    gunzip -c /var/cache/velociraptor/velociraptor-{{ velociraptor_client_version }}.gz > /usr/local/bin/velociraptor-{{ velociraptor_client_version }}
+    chmod 0755 /usr/local/bin/velociraptor-{{ velociraptor_client_version }}
+  args:
+    creates: "/usr/local/bin/velociraptor-{{ velociraptor_client_version }}"
+    executable: /bin/bash
+
+- name: Version active
+  ansible.builtin.file:
+    src: "/usr/local/bin/velociraptor-{{ velociraptor_client_version }}"
+    dest: /usr/local/bin/velociraptor
+    state: link
+  notify: "{{ velociraptor_binary_notify | default('Redémarrer Velociraptor') }}"

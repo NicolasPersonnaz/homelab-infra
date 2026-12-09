@@ -16,6 +16,9 @@
     # Événements de sécurité vers la VM wazuh (le manager a son agent intégré)
     - role: wazuh_agent
       when: wazuh_agent_enabled | default(true)
+    # Collecte forensique à la demande depuis la VM dfir (installé une fois le serveur en place)
+    - role: velociraptor_client
+      when: velociraptor_client_enabled | default(true)
     # Variables par VM dans host_vars/ (ports ouverts, VM de référence non durcie)
     - role: hardening
       when: hardening_enabled | default(true)

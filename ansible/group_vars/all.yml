@@ -14,3 +14,6 @@ homelab_monitoring_ip: 192.168.1.73
 
 # VM wazuh (même adresse que dans terraform/vms.tf) : manager des agents Wazuh
 homelab_siem_ip: 192.168.1.76
+
+# VM dfir (même adresse que dans terraform/vms.tf) : serveur Velociraptor des agents
+homelab_dfir_ip: 192.168.1.77

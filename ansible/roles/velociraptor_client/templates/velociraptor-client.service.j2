@@ -1,0 +1,15 @@
+# {{ ansible_managed }}
+[Unit]
+Description=Velociraptor (agent DFIR)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+# root : la collecte d'artefacts forensiques lit tout le système
+ExecStart=/usr/local/bin/velociraptor --config /etc/velociraptor/client.config.yaml client
+Restart=always
+RestartSec=10
+LimitNOFILE=20000
+
+[Install]
+WantedBy=multi-user.target

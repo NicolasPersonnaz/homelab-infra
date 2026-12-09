@@ -1,0 +1,99 @@
+---
+# Même téléchargement vérifié que les agents
+- name: Binaire Velociraptor
+  ansible.builtin.include_role:
+    name: velociraptor_client
+    tasks_from: binary
+
+- name: Utilisateur du service
+  ansible.builtin.user:
+    name: velociraptor
+    system: true
+    shell: /usr/sbin/nologin
+    create_home: false
+
+- name: Dossiers du serveur
+  ansible.builtin.file:
+    path: "{{ item.path }}"
+    state: directory
+    owner: "{{ item.owner }}"
+    group: velociraptor
+    mode: "{{ item.mode }}"
+  loop:
+    - { path: /etc/velociraptor, owner: root, mode: "0750" }
+    - { path: "{{ velociraptor_server_data_dir }}", owner: velociraptor, mode: "0750" }
+    - { path: "{{ velociraptor_server_log_dir }}", owner: velociraptor, mode: "0750" }
+
+# Configuration générée une seule fois sur la VM : elle contient la CA et les clés du serveur,
+# qui ne quittent jamais la VM. Seule la configuration des agents (certificat de la CA,
+# adresse du serveur) est lue par le rôle velociraptor_client.
+- name: Générer la configuration du serveur (une seule fois)
+  ansible.builtin.shell: |
+    set -euo pipefail
+    umask 027
+    velociraptor config generate --merge '{{ velociraptor_merge | to_json }}' > server.config.yaml
+    velociraptor --config server.config.yaml config client > client.config.yaml
+    chgrp velociraptor server.config.yaml client.config.yaml
+  args:
+    chdir: /etc/velociraptor
+    creates: /etc/velociraptor/server.config.yaml
+    executable: /bin/bash
+  vars:
+    velociraptor_merge:
+      Client:
+        server_urls: ["https://{{ velociraptor_server_ip }}:{{ velociraptor_server_frontend_port }}/"]
+      Frontend:
+        hostname: "{{ velociraptor_server_ip }}"
+        bind_address: 0.0.0.0
+        bind_port: "{{ velociraptor_server_frontend_port }}"
+      GUI:
+        bind_address: 0.0.0.0
+        bind_port: "{{ velociraptor_server_gui_port }}"
+      Datastore:
+        location: "{{ velociraptor_server_data_dir }}"
+        filestore_directory: "{{ velociraptor_server_data_dir }}"
+      Logging:
+        output_directory: "{{ velociraptor_server_log_dir }}"
+  no_log: true
+  notify: Redémarrer Velociraptor
+
+# Compte admin de l'interface : mot de passe aléatoire, lisible par root seul
+- name: Créer le compte admin (une seule fois)
+  ansible.builtin.shell: |
+    set -euo pipefail
+    umask 077
+    openssl rand -base64 24 | tr -d '/+=\n' > admin-password
+    runuser -u velociraptor -- velociraptor --config server.config.yaml \
+      user add admin "$(cat admin-password)" --role administrator
+  args:
+    chdir: /etc/velociraptor
+    creates: /etc/velociraptor/admin-password
+    executable: /bin/bash
+  no_log: true
+
+- name: Service Velociraptor
+  ansible.builtin.template:
+    src: velociraptor.service.j2
+    dest: /etc/systemd/system/velociraptor.service
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Redémarrer Velociraptor
+
+- name: Activer Velociraptor
+  ansible.builtin.systemd:
+    name: velociraptor
+    enabled: true
+    state: started
+    daemon_reload: true
+
+- name: Appliquer les changements avant la vérification
+  ansible.builtin.meta: flush_handlers
+
+- name: Vérifier que l'interface et le point d'entrée des agents écoutent
+  ansible.builtin.wait_for:
+    port: "{{ item }}"
+    timeout: 60
+  loop:
+    - "{{ velociraptor_server_gui_port }}"
+    - "{{ velociraptor_server_frontend_port }}"

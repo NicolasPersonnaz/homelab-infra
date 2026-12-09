@@ -30,7 +30,7 @@
 
 - name: Mode du pare-feu (hôte Docker ou non)
   ansible.builtin.set_fact:
-    hardening_firewall_docker: "{{ hardening_dockerd.stat.exists }}"
+    hardening_firewall_docker: "{{ hardening_dockerd.stat.exists or hardening_docker_host }}"
 
 - name: Règles du pare-feu nftables
   ansible.builtin.template:

@@ -1,0 +1,16 @@
+---
+# Lancé depuis la VM de gestion (la CA interne y est) : la CI s'occupe de la baseline,
+# du durcissement et du pare-feu (homelab.yml), ce playbook installe les outils de réponse à incident.
+- name: DFIR (IRIS, Velociraptor)
+  hosts: dfir
+  become: true
+  roles:
+    - docker_engine
+    - role: internal_tls
+      vars:
+        internal_tls_hostname: "{{ iris_hostname }}"
+        internal_tls_ip: "{{ iris_ip }}"
+    - iris
+    - velociraptor_server
+    - role: restic
+      tags: [restic]

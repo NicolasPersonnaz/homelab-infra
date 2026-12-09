@@ -1,0 +1,60 @@
+---
+# Configuration des agents produite par le serveur (CA, adresse, nonce d'inscription) :
+# lue sur la VM du serveur, jamais stockée dans le dépôt.
+- name: Lire la configuration des agents sur le serveur
+  ansible.builtin.slurp:
+    src: /etc/velociraptor/client.config.yaml
+  delegate_to: "{{ velociraptor_client_server_host }}"
+  run_once: true
+  register: velociraptor_client_config
+  failed_when: false
+  no_log: true
+
+# Premier déploiement : le serveur n'est pas encore installé (playbook dfir.yml lancé ensuite)
+- name: Serveur Velociraptor pas encore installé
+  ansible.builtin.debug:
+    msg: "Configuration des agents absente sur {{ velociraptor_client_server_host }} : agent installé au prochain déploiement"
+  when: velociraptor_client_config.content is not defined
+
+- name: Arrêter le rôle sans configuration
+  ansible.builtin.meta: end_role
+  when: velociraptor_client_config.content is not defined
+
+- name: Binaire Velociraptor
+  ansible.builtin.include_tasks: binary.yml
+  vars:
+    velociraptor_binary_notify: Redémarrer l'agent Velociraptor
+
+- name: Dossier de configuration
+  ansible.builtin.file:
+    path: /etc/velociraptor
+    state: directory
+    owner: root
+    group: root
+    mode: "0700"
+
+- name: Configuration de l'agent
+  ansible.builtin.copy:
+    content: "{{ velociraptor_client_config.content | b64decode }}"
+    dest: /etc/velociraptor/client.config.yaml
+    owner: root
+    group: root
+    mode: "0600"
+  no_log: true
+  notify: Redémarrer l'agent Velociraptor
+
+- name: Service de l'agent
+  ansible.builtin.template:
+    src: velociraptor-client.service.j2
+    dest: /etc/systemd/system/velociraptor-client.service
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Redémarrer l'agent Velociraptor
+
+- name: Activer l'agent
+  ansible.builtin.systemd:
+    name: velociraptor-client
+    enabled: true
+    state: started
+    daemon_reload: true

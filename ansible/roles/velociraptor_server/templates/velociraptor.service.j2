@@ -1,0 +1,21 @@
+# {{ ansible_managed }}
+[Unit]
+Description=Velociraptor (serveur DFIR)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=velociraptor
+Group=velociraptor
+ExecStart=/usr/local/bin/velociraptor --config /etc/velociraptor/server.config.yaml frontend
+Restart=always
+RestartSec=5
+LimitNOFILE=65536
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths={{ velociraptor_server_data_dir }} {{ velociraptor_server_log_dir }}
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

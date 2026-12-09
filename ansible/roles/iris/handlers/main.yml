@@ -1,0 +1,8 @@
+---
+- name: Redémarrer IRIS
+  community.docker.docker_compose_v2:
+    project_src: "{{ iris_dir }}"
+    state: restarted
+  listen:
+    - redémarrer iris
+    - certificat interne modifié

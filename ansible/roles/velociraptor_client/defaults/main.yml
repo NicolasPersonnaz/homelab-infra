@@ -1,0 +1,9 @@
+---
+# Version unique pour le serveur (rôle velociraptor_server) et les agents
+velociraptor_client_version: "0.77.4"
+velociraptor_client_releases: "https://github.com/Velocidex/velociraptor/releases/download"
+velociraptor_client_url: "{{ velociraptor_client_releases }}/v{{ velociraptor_client_version }}/velociraptor-v{{ velociraptor_client_version }}-linux-amd64.gz"
+# Empreinte de l'archive publiée sur GitHub (version 0.77.4)
+velociraptor_client_sha256: "890c1b8458276909cfbbfb2edad2e0b9c31672b95532e41516c39d2537925157"
+# VM qui héberge le serveur : la configuration des agents y est lue
+velociraptor_client_server_host: dfir

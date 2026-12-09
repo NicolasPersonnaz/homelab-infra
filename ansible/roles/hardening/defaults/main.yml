@@ -6,6 +6,9 @@ hardening_ssh_sources: "{{ homelab_admin_sources }}"
 hardening_firewall_tcp_ports: []
 # Ports TCP ouverts à certaines adresses seulement, ex. [{ port: 9443, sources: [192.168.1.70] }]
 hardening_firewall_restricted_ports: []
+# Docker sera installé par le playbook applicatif : pare-feu en mode « hôte Docker » dès la
+# création (sinon la chaîne forward en refus couperait les conteneurs jusqu'au déploiement suivant)
+hardening_docker_host: false
 # Dossiers hors du contrôle d'intégrité AIDE (données qui changent en permanence)
 hardening_aide_exclusions: []
 

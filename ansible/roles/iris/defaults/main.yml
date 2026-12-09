@@ -1,0 +1,11 @@
+---
+# Version épinglée : fichiers Compose officiels de ce tag (empreintes vérifiées), images du même tag.
+iris_version: "v2.4.29"
+iris_compose_sha256: "dc80b581048982c9344b5ba0e25bb3211c76785ae5a2f5ba902932bfb368eb8e"
+iris_compose_base_sha256: "390488f972affe4f40bbe282d702ab840a0155e85f4021ba64020665ab1351f8"
+iris_dir: /opt/iris
+# Même domaine que GitLab, repris de l'inventaire (rien de réel dans le dépôt)
+iris_hostname: "iris.{{ hostvars[groups['gitlab'][0]]['gitlab_hostname'].split('.', 1)[1] }}"
+iris_ip: "{{ ansible_default_ipv4.address }}"
+iris_tls_dir: /etc/ssl/homelab
+iris_ca_path: /usr/local/share/ca-certificates/homelab-ca.crt

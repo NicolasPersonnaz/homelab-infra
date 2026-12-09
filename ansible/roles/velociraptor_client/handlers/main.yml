@@ -1,0 +1,6 @@
+---
+- name: Redémarrer l'agent Velociraptor
+  ansible.builtin.systemd:
+    name: velociraptor-client
+    state: restarted
+    daemon_reload: true

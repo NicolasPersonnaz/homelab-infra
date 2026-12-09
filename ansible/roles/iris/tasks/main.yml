@@ -1,0 +1,121 @@
+---
+- name: Dossiers d'IRIS
+  ansible.builtin.file:
+    path: "{{ iris_dir }}/{{ item.path }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "{{ item.mode }}"
+  loop:
+    - { path: "", mode: "0750" }
+    - { path: env.d, mode: "0700" }
+    - { path: certificates/rootCA, mode: "0755" }
+    - { path: certificates/web_certificates, mode: "0750" }
+    - { path: certificates/ldap, mode: "0755" }
+
+- name: Fichiers Compose officiels de la version épinglée (empreintes vérifiées)
+  ansible.builtin.get_url:
+    url: "https://raw.githubusercontent.com/dfir-iris/iris-web/{{ iris_version }}/{{ item.name }}"
+    dest: "{{ iris_dir }}/{{ item.name }}"
+    checksum: "sha256:{{ item.sha256 }}"
+    owner: root
+    group: root
+    mode: "0644"
+  loop:
+    - { name: docker-compose.yml, sha256: "{{ iris_compose_sha256 }}" }
+    - { name: docker-compose.base.yml, sha256: "{{ iris_compose_base_sha256 }}" }
+  notify: redémarrer iris
+
+# Le modèle officiel (.env.model) contient des valeurs publiques : remplacées par des valeurs
+# aléatoires, générées une seule fois sur la VM et jamais transmises.
+- name: Générer les secrets d'IRIS (une seule fois)
+  ansible.builtin.shell: |
+    set -euo pipefail
+    umask 077
+    rnd() { openssl rand -base64 "$1" | tr -d '/+=\n'; }
+    {
+      echo "POSTGRES_PASSWORD=$(rnd 24)"
+      echo "POSTGRES_ADMIN_PASSWORD=$(rnd 24)"
+      echo "IRIS_SECRET_KEY=$(rnd 48)"
+      echo "IRIS_SECURITY_PASSWORD_SALT=$(rnd 24)"
+      echo "IRIS_ADM_PASSWORD=$(rnd 18)"
+      echo "IRIS_ADM_API_KEY=$(rnd 48)"
+    } > env.d/20-secrets.env
+  args:
+    chdir: "{{ iris_dir }}"
+    creates: "{{ iris_dir }}/env.d/20-secrets.env"
+    executable: /bin/bash
+  no_log: true
+
+- name: Réglages non secrets
+  ansible.builtin.template:
+    src: config.env.j2
+    dest: "{{ iris_dir }}/env.d/10-config.env"
+    owner: root
+    group: root
+    mode: "0600"
+
+# Le Compose officiel lit « .env » (env_file) : assemblé à partir des deux fragments.
+- name: Fichier .env d'IRIS
+  ansible.builtin.assemble:
+    src: "{{ iris_dir }}/env.d"
+    dest: "{{ iris_dir }}/.env"
+    owner: root
+    group: root
+    mode: "0600"
+  notify: redémarrer iris
+
+# Certificat de la CA interne (nginx d'IRIS) ; la CA est aussi celle à laquelle l'application fait confiance.
+- name: Certificat et clé du site
+  ansible.builtin.copy:
+    src: "{{ iris_tls_dir }}/{{ iris_hostname }}.{{ item.ext }}"
+    dest: "{{ iris_dir }}/certificates/web_certificates/iris.{{ item.ext }}"
+    remote_src: true
+    owner: root
+    group: root
+    mode: "{{ item.mode }}"
+  loop:
+    - { ext: crt, mode: "0644" }
+    - { ext: key, mode: "0600" }
+  notify: redémarrer iris
+
+- name: CA interne pour l'application
+  ansible.builtin.copy:
+    src: "{{ iris_ca_path }}"
+    dest: "{{ iris_dir }}/certificates/rootCA/irisRootCACert.pem"
+    remote_src: true
+    owner: root
+    group: root
+    mode: "0644"
+  notify: redémarrer iris
+
+- name: Conteneurs IRIS démarrés
+  community.docker.docker_compose_v2:
+    project_src: "{{ iris_dir }}"
+    pull: missing
+    state: present
+
+- name: Modèle cloud-init de /etc/hosts présent ?
+  ansible.builtin.stat:
+    path: /etc/cloud/templates/hosts.debian.tmpl
+  register: iris_hosts_template
+
+- name: Résolution locale du nom IRIS
+  ansible.builtin.lineinfile:
+    path: "{{ item }}"
+    regexp: '\s{{ iris_hostname | regex_escape }}$'
+    line: "{{ iris_ip }} {{ iris_hostname }}"
+  loop: "{{ ['/etc/hosts'] + (['/etc/cloud/templates/hosts.debian.tmpl'] if iris_hosts_template.stat.exists else []) }}"
+
+- name: Appliquer les changements avant la vérification
+  ansible.builtin.meta: flush_handlers
+
+- name: Vérifier qu'IRIS répond en HTTPS avec un certificat valide
+  ansible.builtin.uri:
+    url: "https://{{ iris_hostname }}/login"
+    ca_path: "{{ iris_ca_path }}"
+    status_code: 200
+  register: iris_login
+  until: iris_login.status == 200
+  retries: 40
+  delay: 15
