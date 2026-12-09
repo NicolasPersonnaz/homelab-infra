@@ -1,0 +1,6 @@
+---
+# Serveur Teleport (conteneur Docker) : journal d'audit JSON, un fichier par jour, monté
+# depuis /var/lib/teleport du conteneur
+wazuh_agent_localfiles:
+  - format: json
+    location: /srv/teleport/data/log/*/*.log

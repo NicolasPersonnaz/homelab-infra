@@ -1,0 +1,8 @@
+---
+# Machines hors Terraform (inventaire [externes]) : lancé depuis gestion en SSH direct (root).
+# Seulement l'agent Wazuh : ni durcissement ni pare-feu, ces machines ont leur propre gestion.
+- name: Agent Wazuh sur les machines hors Terraform
+  hosts: externes
+  become: true
+  roles:
+    - wazuh_agent

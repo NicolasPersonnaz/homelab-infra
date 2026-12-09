@@ -1,0 +1,18 @@
+<!-- Décodeurs locaux du homelab, versionnés dans le dépôt (rôle wazuh) -->
+
+<!-- CrowdSec (/var/log/crowdsec.log) : décisions du moteur, lues par l'agent tel quel -->
+<decoder name="crowdsec">
+  <prematch type="pcre2">^time="\S+" level=\w+ msg="(\(\S+/crowdsec\) \S+ by ip |Ip \S+ performed ')</prematch>
+</decoder>
+
+<decoder name="crowdsec-decision">
+  <parent>crowdsec</parent>
+  <regex type="pcre2">msg="\((\S+)/crowdsec\) (\S+) by ip (\S+) \(([^)]*)\) : (\S+) (\w+) on </regex>
+  <order>machine,scenario,srcip,origin,duration,action</order>
+</decoder>
+
+<decoder name="crowdsec-overflow">
+  <parent>crowdsec</parent>
+  <regex type="pcre2">msg="Ip (\S+) performed '([^']+)' \((\d+) events</regex>
+  <order>srcip,scenario,events</order>
+</decoder>

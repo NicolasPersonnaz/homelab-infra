@@ -53,6 +53,23 @@
     replace: "<address>{{ wazuh_agent_manager }}</address>"
   notify: Redémarrer l'agent Wazuh
 
+# Un ossec.conf peut contenir plusieurs blocs <ossec_config> : celui-ci est le nôtre
+- name: Journaux supplémentaires lus par l'agent
+  ansible.builtin.blockinfile:
+    path: /var/ossec/etc/ossec.conf
+    marker: "<!-- {mark} journaux supplémentaires (Ansible) -->"
+    block: |
+      <ossec_config>
+      {% for f in wazuh_agent_localfiles %}
+        <localfile>
+          <log_format>{{ f.format }}</log_format>
+          <location>{{ f.location }}</location>
+        </localfile>
+      {% endfor %}
+      </ossec_config>
+    state: "{{ 'present' if wazuh_agent_localfiles else 'absent' }}"
+  notify: Redémarrer l'agent Wazuh
+
 - name: Activer l'agent
   ansible.builtin.systemd:
     name: wazuh-agent

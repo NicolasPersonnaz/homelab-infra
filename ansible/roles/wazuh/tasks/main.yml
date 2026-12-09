@@ -104,6 +104,15 @@
     mode: "0660"
   notify: redémarrer wazuh-manager
 
+- name: Décodeurs locaux (journaux CrowdSec)
+  ansible.builtin.copy:
+    src: local_decoder.xml
+    dest: /var/ossec/etc/decoders/local_decoder.xml
+    owner: wazuh
+    group: wazuh
+    mode: "0660"
+  notify: redémarrer wazuh-manager
+
 - name: Configuration centralisée des agents (groupe default)
   ansible.builtin.copy:
     src: agent.conf

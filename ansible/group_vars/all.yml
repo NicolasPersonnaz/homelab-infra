@@ -17,3 +17,9 @@ homelab_siem_ip: 192.168.1.76
 
 # VM dfir (même adresse que dans terraform/vms.tf) : serveur Velociraptor des agents
 homelab_dfir_ip: 192.168.1.77
+
+# Machines hors Terraform suivies par Wazuh (playbook externes.yml) : autorisées à envoyer
+# leurs événements au manager (1514) et à s'y inscrire (1515)
+homelab_external_agent_ips:
+  - 192.168.1.2
+  - 192.168.1.7

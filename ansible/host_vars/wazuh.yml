@@ -1,12 +1,13 @@
 ---
 # Wazuh : tableau de bord en HTTPS ouvert au LAN. Réception des événements (1514) et
-# inscription des agents (1515) : seulement depuis les VM du homelab (sortie Terraform).
+# inscription des agents (1515) : seulement depuis les VM du homelab (sortie Terraform) et
+# les machines hors Terraform suivies par externes.yml.
 hardening_firewall_tcp_ports: [443]
 hardening_firewall_restricted_ports:
   - port: 1514
-    sources: "{{ homelab_vm_ips | default([]) }}"
+    sources: "{{ (homelab_vm_ips | default([])) + homelab_external_agent_ips }}"
   - port: 1515
-    sources: "{{ homelab_vm_ips | default([]) }}"
+    sources: "{{ (homelab_vm_ips | default([])) + homelab_external_agent_ips }}"
 # Le manager a son agent intégré (000)
 wazuh_agent_enabled: false
 # Base d'alertes, files d'attente et journaux : changent en permanence

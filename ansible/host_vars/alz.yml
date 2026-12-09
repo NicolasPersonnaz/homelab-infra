@@ -1,0 +1,8 @@
+---
+# ALZ : serveur web CloudPanel (nginx) protégé par CrowdSec. Wazuh centralise les décisions
+# de CrowdSec (bannissements, blocages du pare-feu applicatif) et les accès web.
+wazuh_agent_localfiles:
+  - format: syslog
+    location: /var/log/crowdsec.log
+  - format: syslog
+    location: /home/*/logs/nginx/access.log

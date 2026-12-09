@@ -44,6 +44,8 @@ Le tableau de bord est sur `https://wazuh.<domaine>` (nom à ajouter dans le DNS
 Versionnées dans `files/`, jamais modifiées depuis le tableau de bord (le rôle les écraserait) :
 
 - `local_rules.xml` : bruit connu réduit (Lynis, AIDE, sudo d'Ansible) et détections propres au homelab (sudo par un autre compte qu'`ansible`, SSH direct hors `gestion`, clés SSH ou configuration Teleport modifiées, pare-feu arrêté). Le manager vérifie les règles (`wazuh-analysisd -t`) avant de redémarrer.
+- `local_rules.xml` (suite) : journal d'audit du serveur Teleport (échecs de connexion, force brute à 5 échecs en 5 minutes, accès SSH refusés, changements de rôles ou d'utilisateurs) et décisions CrowdSec d'ALZ (bannissements, plus forts pour la force brute et les CVE).
+- `local_decoder.xml` : décodage des lignes de `/var/log/crowdsec.log` (IP, scénario, durée, action).
 - `agent.conf` : configuration poussée à tous les agents par le manager (surveillance en temps réel des clés SSH et de `/etc/teleport.yaml`).
 
 Tester une ligne de journal contre les règles : `/var/ossec/bin/wazuh-logtest` sur la VM `wazuh`.
