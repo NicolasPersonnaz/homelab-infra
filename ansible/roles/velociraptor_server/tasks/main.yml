@@ -34,6 +34,8 @@
     velociraptor config generate --merge '{{ velociraptor_merge | to_json }}' > server.config.yaml
     velociraptor --config server.config.yaml config client > client.config.yaml
     chgrp velociraptor server.config.yaml client.config.yaml
+    # La génération crée des fichiers dans la base (en root) : le service tourne en velociraptor
+    chown -R velociraptor:velociraptor {{ velociraptor_server_data_dir }}
   args:
     chdir: /etc/velociraptor
     creates: /etc/velociraptor/server.config.yaml
@@ -62,9 +64,11 @@
   ansible.builtin.shell: |
     set -euo pipefail
     umask 077
-    openssl rand -base64 24 | tr -d '/+=\n' > admin-password
+    pw=$(openssl rand -base64 24 | tr -d '/+=\n')
     runuser -u velociraptor -- velociraptor --config server.config.yaml \
-      user add admin "$(cat admin-password)" --role administrator
+      user add admin "$pw" --role administrator
+    # Écrit seulement après la création réussie du compte (témoin de la tâche)
+    printf '%s\n' "$pw" > admin-password
   args:
     chdir: /etc/velociraptor
     creates: /etc/velociraptor/admin-password

@@ -1,16 +1,17 @@
 ---
+# Le nginx d'IRIS tourne en www-data (uid 33) : il lit le certificat et la clé par son groupe.
 - name: Dossiers d'IRIS
   ansible.builtin.file:
     path: "{{ iris_dir }}/{{ item.path }}"
     state: directory
     owner: root
-    group: root
+    group: "{{ item.group | default('root') }}"
     mode: "{{ item.mode }}"
   loop:
     - { path: "", mode: "0750" }
     - { path: env.d, mode: "0700" }
     - { path: certificates/rootCA, mode: "0755" }
-    - { path: certificates/web_certificates, mode: "0750" }
+    - { path: certificates/web_certificates, mode: "0750", group: "33" }
     - { path: certificates/ldap, mode: "0755" }
 
 - name: Fichiers Compose officiels de la version épinglée (empreintes vérifiées)
@@ -72,11 +73,11 @@
     dest: "{{ iris_dir }}/certificates/web_certificates/iris.{{ item.ext }}"
     remote_src: true
     owner: root
-    group: root
+    group: "33"
     mode: "{{ item.mode }}"
   loop:
     - { ext: crt, mode: "0644" }
-    - { ext: key, mode: "0600" }
+    - { ext: key, mode: "0640" }
   notify: redémarrer iris
 
 - name: CA interne pour l'application
